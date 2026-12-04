@@ -413,7 +413,15 @@ make_predictions <- function(cds,
                              s = s,
                              type = "response")
       temp[is.nan(temp)] <- 0
-      prediction_probs <- as.matrix(as.data.frame(temp))
+      # predict() on a multinomial fit returns a cells x types x 1 array.
+      # Take the cell type names straight from its dimnames: the column names
+      # as.data.frame() builds from the third dimension differ between glmnet
+      # versions ("B cells.1" in older, "B cells.lambda.min" in newer), and
+      # names that don't match the tree make every cell "Unknown".
+      prediction_probs <- matrix(temp,
+                                 nrow = dim(temp)[1],
+                                 ncol = dim(temp)[2],
+                                 dimnames = dimnames(temp)[1:2])
 
 
       # normalize probabilities by dividing by max
@@ -450,10 +458,6 @@ make_predictions <- function(cds,
                              data.frame(cell_name = not_assigned,
                                         cell_type = NA, odds_ratio = NA))
       }
-
-      assignments$cell_type <- stringr::str_replace_all(assignments$cell_type,
-                                                        "\\.1",
-                                                        "")
 
       # reformat predictions
       predictions <- reshape2::dcast(assignments, cell_name ~ cell_type,
